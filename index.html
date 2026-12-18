@@ -1,1415 +1,781 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kroniky Železa | Idle RPG</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #0f172a; /* břidlicově tmavá */
-            color: #f1f5f9;
-            user-select: none;
-        }
-        /* Vlastní scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #1e293b;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #475569;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #64748b;
-        }
-        /* Plynulé animace pro progress bary */
-        .progress-bar-fill {
-            transition: width 0.08s linear;
-        }
-        /* Animace modalu */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-        }
-        .modal-animate {
-            animation: fadeIn 0.2s ease-out forwards;
-        }
-        /* Toast notifikace */
-        @keyframes slideInRight {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-        .toast-item {
-            animation: slideInRight 0.25s ease-out forwards;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kroniky Železa – Idle RPG</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d28;
+      --panel-2: #1f2736;
+      --text: #e9eef7;
+      --muted: #9aa7bd;
+      --accent: #f59e0b;
+      --accent-2: #38bdf8;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --border: #2c374b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.4px; font-size: 1.1rem; color: var(--accent); }
+    .stats-bar { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.9rem; }
+    .pill { background: var(--panel-2); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 16px;
+      background: #121720;
+      border-bottom: 1px solid var(--border);
+    }
+    nav button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    nav button.active { background: var(--accent); color: #111; border-color: var(--accent); }
+    main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card h3, .card h4 { margin: 0; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    button.action {
+      background: var(--accent-2);
+      color: #08111a;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: auto;
+    }
+    button.action:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.danger { background: var(--bad); color: #fff; border: none; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+    .progress { height: 8px; background: #0c1017; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .progress > div { height: 100%; background: var(--ok); transition: width 0.15s linear; }
+    .equip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .log {
+      background: #0c1017;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 90px;
+      background: #0c1017;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: monospace;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.76rem; background: var(--panel-2); border: 1px solid var(--border); }
+  </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden bg-slate-950 text-slate-100">
+<body>
+  <header>
+    <div class="brand">⚔️ Kroniky Železa</div>
+    <div class="stats-bar" id="topStats"></div>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="app"></main>
 
-    <!-- HORNÍ LIŠTA (Top Bar) -->
-    <header class="h-16 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between shrink-0 z-30">
-        <div class="flex items-center gap-3">
-            <!-- Mobilní menu tlačítko -->
-            <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                </svg>
-            </button>
-            <div class="flex items-center gap-2">
-                <span class="text-2xl">⚔️</span>
-                <span class="font-bold text-lg tracking-tight text-amber-400 hidden sm:inline">Kroniky Železa</span>
-            </div>
-        </div>
+  <script>
+    const SAVE_KEY = "kroniky_zeleza_save_v2";
+    const LEGACY_KEYS = ["kroniky_zeleza_save", "kroniky_zeleza_v1"];
 
-        <!-- Aktivní akce v horní liště -->
-        <div id="topbar-active-action" class="hidden md:flex items-center gap-3 bg-slate-800/80 border border-slate-700 px-4 py-1.5 rounded-xl min-w-[260px]">
-            <span id="topbar-action-icon" class="text-xl">💤</span>
-            <div class="flex-1">
-                <div class="flex justify-between text-xs font-medium mb-1">
-                    <span id="topbar-action-name" class="text-slate-300">Žádná aktivní akce</span>
-                    <span id="topbar-action-timer" class="text-slate-400"></span>
-                </div>
-                <div class="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden">
-                    <div id="topbar-action-bar" class="bg-sky-500 h-1.5 rounded-full progress-bar-fill" style="width: 0%"></div>
-                </div>
-            </div>
-            <button id="topbar-stop-btn" onclick="Engine.stopAction()" class="hidden text-xs bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 border border-rose-500/30 px-2 py-1 rounded-lg font-medium transition">
-                Stop
-            </button>
-        </div>
+    const TIERS = ["Bronz", "Železo", "Ocel", "Mithril"];
+    const SLOTS = ["weapon", "shield", "helm", "armor", "legs"];
+    const SLOT_LABELS = { weapon: "Zbraň", shield: "Štít", helm: "Helma", armor: "Zbroj", legs: "Kalhoty" };
 
-        <!-- Pravá část: Zlato, Banka, Uložení -->
-        <div class="flex items-center gap-2 sm:gap-4 text-sm font-medium">
-            <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl">
-                <span class="text-amber-400">🪙</span>
-                <span id="ui-gold" class="text-amber-300 font-bold">0</span>
-            </div>
-            <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl cursor-pointer hover:border-sky-500 transition" onclick="UI.switchTab('bank')">
-                <span>🎒</span>
-                <span id="ui-bank-slots" class="text-slate-200">0/12</span>
-            </div>
-            <div class="flex items-center gap-1">
-                <button onclick="Engine.saveGame(true)" title="Uložit hru" class="p-2 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700 text-emerald-400 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
-                </button>
-                <button onclick="UI.openResetModal()" title="Resetovat postup" class="p-2 rounded-xl bg-slate-800 border border-slate-700 hover:bg-rose-900/40 text-rose-400 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                </button>
-            </div>
-        </div>
-    </header>
+    const ITEMS = {
+      // Suroviny
+      wood: { name: "Dubové dřevo", type: "mat" },
+      ore_copper: { name: "Měděná ruda", type: "mat" },
+      ore_iron: { name: "Železná ruda", type: "mat" },
+      ore_steel: { name: "Ocelová ruda", type: "mat" },
+      ore_mithril: { name: "Mithrilová ruda", type: "mat" },
+      bar_bronz: { name: "Bronzový ingot", type: "mat" },
+      bar_železo: { name: "Železný ingot", type: "mat" },
+      bar_ocel: { name: "Ocelový ingot", type: "mat" },
+      bar_mithril: { name: "Mithrilový ingot", type: "mat" },
 
-    <!-- HLAVNÍ ROZLOŽENÍ -->
-    <div class="flex-1 flex overflow-hidden relative">
+      // Ryby
+      fish_trout: { name: "Pstruh", type: "raw_fish" },
+      fish_pike: { name: "Štika", type: "raw_fish" },
+      fish_eel: { name: "Úhoř", type: "raw_fish" },
+      fish_leviathan: { name: "Hlubinný sumec", type: "raw_fish" },
 
-        <!-- LEVÉ BOČNÍ MENU (Sidebar) -->
-        <aside id="sidebar" class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col overflow-y-auto shrink-0 absolute lg:static inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 z-20">
-            <div class="p-3 space-y-5 flex-1">
-                <!-- Kategorie: Postava & Přehled -->
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Postava & Přehled</div>
-                    <nav class="space-y-1">
-                        <button onclick="UI.switchTab('bank')" data-tab="bank" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>🎒</span> Banka</span>
-                            <span id="nav-bank-badge" class="text-xs text-slate-400">0/12</span>
-                        </button>
-                        <button onclick="UI.switchTab('shop')" data-tab="shop" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>🏪</span> Obchod</span>
-                        </button>
-                        <button onclick="UI.switchTab('stats')" data-tab="stats" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>📊</span> Statistiky</span>
-                        </button>
-                    </nav>
-                </div>
+      // Jídla (heal)
+      food_trout: { name: "Pečený pstruh", type: "food", heal: 25 },
+      food_pike: { name: "Štika na bylinkách", type: "food", heal: 55 },
+      food_eel: { name: "Uzený úhoř", type: "food", heal: 100 },
+      food_leviathan: { name: "Hostina z hlubin", type: "food", heal: 180 },
 
-                <!-- Kategorie: Boj -->
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Boj</div>
-                    <nav class="space-y-1">
-                        <button onclick="UI.switchTab('combat')" data-tab="combat" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>⚔️</span> Soubojové zóny</span>
-                            <span id="nav-hp-badge" class="text-xs text-emerald-400 font-semibold">100/100</span>
-                        </button>
-                        <button onclick="UI.switchTab('equipment')" data-tab="equipment" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>🛡️</span> Výbava</span>
-                        </button>
-                    </nav>
-                </div>
+      // Truhly
+      chest_crypt: { name: "Truhla krypty", type: "chest", tier: 0 },
+      chest_forge: { name: "Truhla slévárny", type: "chest", tier: 1 },
+      chest_abyss: { name: "Truhla propasti", type: "chest", tier: 2 }
+    };
 
-                <!-- Kategorie: Sběrné skilly -->
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Sběrné skilly</div>
-                    <nav class="space-y-1">
-                        <button onclick="UI.switchTab('woodcutting')" data-tab="woodcutting" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>🪓</span> Dřevorubectví</span>
-                            <span id="nav-lvl-woodcutting" class="text-xs bg-slate-800 px-2 py-0.5 rounded-lg text-sky-400">1 / 99</span>
-                        </button>
-                        <button onclick="UI.switchTab('mining')" data-tab="mining" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>⛏️</span> Těžba</span>
-                            <span id="nav-lvl-mining" class="text-xs bg-slate-800 px-2 py-0.5 rounded-lg text-sky-400">1 / 99</span>
-                        </button>
-                    </nav>
-                </div>
-
-                <!-- Kategorie: Výrobní skilly -->
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Výrobní skilly</div>
-                    <nav class="space-y-1">
-                        <button onclick="UI.switchTab('smithing')" data-tab="smithing" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2.5"><span>🔨</span> Kovářství</span>
-                            <span id="nav-lvl-smithing" class="text-xs bg-slate-800 px-2 py-0.5 rounded-lg text-sky-400">1 / 99</span>
-                        </button>
-                    </nav>
-                </div>
-            </div>
-
-            <!-- Verze / Patička sidebaru -->
-            <div class="p-3 border-t border-slate-800 text-[11px] text-slate-500 text-center">
-                Jádro Enginu v1.0 • Auto-save každých 10s
-            </div>
-        </aside>
-
-        <!-- HLAVNÍ OBSAH (Main Content Area) -->
-        <main class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950" id="main-content">
-            <!-- Dynamicky generovaný obsah podle aktivní záložky -->
-        </main>
-    </div>
-
-    <!-- TOAST NOTIFIKACE -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- MODAL (Pro Offline progresi a Reset) -->
-    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div id="modal-content" class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl modal-animate">
-            <!-- Obsah se doplní dynamicky -->
-        </div>
-    </div>
-
-    <script>
-        /* ==========================================================================
-           1. HERNÍ DATA (Data-Driven architektura - snadno rozšiřitelné)
-           ========================================================================== */
-        const GAME_DATA = {
-            // Exponenciální XP tabulka pro úrovně 1-99 (inspirováno klasickými RPG)
-            xpTable: (() => {
-                const table = [0, 0];
-                let points = 0;
-                for (let lvl = 1; lvl < 99; lvl++) {
-                    points += Math.floor(lvl + 300 * Math.pow(2, lvl / 7));
-                    table.push(Math.floor(points / 4));
-                }
-                return table;
-            })(),
-
-            // Definice všech předmětů
-            items: {
-                // Dřevo
-                birch_log: { id: 'birch_log', name: 'Březové dřevo', icon: '🪵', value: 4, type: 'resource', desc: 'Lehké a snadno dostupné dřevo.' },
-                oak_log: { id: 'oak_log', name: 'Dubové dřevo', icon: '🌳', value: 10, type: 'resource', desc: 'Pevné dřevo vhodné na stavbu i topení.' },
-                willow_log: { id: 'willow_log', name: 'Vrbové dřevo', icon: '🌿', value: 22, type: 'resource', desc: 'Pružné dřevo z bažin.' },
-                maple_log: { id: 'maple_log', name: 'Javorové dřevo', icon: '🍁', value: 45, type: 'resource', desc: 'Kvalitní tvrdé dřevo.' },
-                yew_log: { id: 'yew_log', name: 'Tisové dřevo', icon: '🌲', value: 85, type: 'resource', desc: 'Vzácné tmavé dřevo mistrů.' },
-
-                // Rudy
-                copper_ore: { id: 'copper_ore', name: 'Měděná ruda', icon: '🪨', value: 5, type: 'resource', desc: 'Základní ruda pro výrobu bronzu.' },
-                tin_ore: { id: 'tin_ore', name: 'Cínová ruda', icon: '⚪', value: 5, type: 'resource', desc: 'V kombinaci s mědí tvoří bronz.' },
-                iron_ore: { id: 'iron_ore', name: 'Železná ruda', icon: '⛰️', value: 15, type: 'resource', desc: 'Pevná ruda pro zbraně a zbroj.' },
-                silver_ore: { id: 'silver_ore', name: 'Stříbrná ruda', icon: '🥈', value: 35, type: 'resource', desc: 'Třpytivá vzácná ruda.' },
-                moon_ore: { id: 'moon_ore', name: 'Měsíční ruda', icon: '🌑', value: 90, type: 'resource', desc: 'Magická ruda zářící v noci.' },
-
-                // Ingoty
-                bronze_bar: { id: 'bronze_bar', name: 'Bronzový ingot', icon: '🟧', value: 18, type: 'resource', desc: 'Slitina mědi a cínu.' },
-                iron_bar: { id: 'iron_bar', name: 'Železný ingot', icon: '⬜', value: 32, type: 'resource', desc: 'Základní kovářský materiál.' },
-                silver_bar: { id: 'silver_bar', name: 'Stříbrný ingot', icon: '🪙', value: 75, type: 'resource', desc: 'Čisté stříbro pro mistrovskou práci.' },
-
-                // Jídlo
-                bread: { id: 'bread', name: 'Čerstvý chléb', icon: '🍞', value: 12, type: 'food', heal: 30, desc: 'Obnoví 30 HP.' },
-
-                // Vybavení
-                bronze_sword: { id: 'bronze_sword', name: 'Bronzový meč', icon: '🗡️', value: 65, type: 'equip', slot: 'weapon', stats: { attack: 8, speed: 2400 }, desc: 'Spolehlivý meč pro začátečníky. (+8 Útok)' },
-                bronze_shield: { id: 'bronze_shield', name: 'Bronzový štít', icon: '🛡️', value: 55, type: 'equip', slot: 'shield', stats: { defense: 6 }, desc: 'Základní ochrana v boji. (+6 Obrana)' },
-                iron_sword: { id: 'iron_sword', name: 'Železný meč', icon: '⚔️', value: 150, type: 'equip', slot: 'weapon', stats: { attack: 16, speed: 2300 }, desc: 'Ostrá čepel ze železa. (+16 Útok)' },
-                iron_armor: { id: 'iron_armor', name: 'Železná zbroj', icon: '🦺', value: 220, type: 'equip', slot: 'armor', stats: { defense: 15, maxHp: 25 }, desc: 'Pevný kyrys chránící tělo. (+15 Obrana, +25 Max HP)' },
-            },
-
-            // Sběrné skilly: Dřevorubectví
-            woodcutting: [
-                { id: 'wc_birch', name: 'Bříza', icon: '🪵', lvl: 1, xp: 10, time: 3000, item: 'birch_log' },
-                { id: 'wc_oak', name: 'Dub', icon: '🌳', lvl: 10, xp: 22, time: 4000, item: 'oak_log' },
-                { id: 'wc_willow', name: 'Vrba', icon: '🌿', lvl: 25, xp: 45, time: 5000, item: 'willow_log' },
-                { id: 'wc_maple', name: 'Javor', icon: '🍁', lvl: 45, xp: 90, time: 6500, item: 'maple_log' },
-                { id: 'wc_yew', name: 'Tis', icon: '🌲', lvl: 60, xp: 160, time: 8000, item: 'yew_log' },
-            ],
-
-            // Sběrné skilly: Těžba
-            mining: [
-                { id: 'mn_copper', name: 'Měděná ruda', icon: '🪨', lvl: 1, xp: 12, time: 3000, item: 'copper_ore' },
-                { id: 'mn_tin', name: 'Cínová ruda', icon: '⚪', lvl: 1, xp: 12, time: 3000, item: 'tin_ore' },
-                { id: 'mn_iron', name: 'Železná ruda', icon: '⛰️', lvl: 15, xp: 30, time: 4200, item: 'iron_ore' },
-                { id: 'mn_silver', name: 'Stříbrná ruda', icon: '🥈', lvl: 30, xp: 65, time: 5500, item: 'silver_ore' },
-                { id: 'mn_moon', name: 'Měsíční ruda', icon: '🌑', lvl: 50, xp: 130, time: 7500, item: 'moon_ore' },
-            ],
-
-            // Výrobní skill: Kovářství
-            smithing: [
-                { id: 'sm_bronze_bar', name: 'Bronzový ingot', icon: '🟧', lvl: 1, xp: 15, time: 2500, output: 'bronze_bar', qty: 1, inputs: { copper_ore: 1, tin_ore: 1 } },
-                { id: 'sm_bronze_sword', name: 'Bronzový meč', icon: '🗡️', lvl: 5, xp: 35, time: 3200, output: 'bronze_sword', qty: 1, inputs: { bronze_bar: 2 } },
-                { id: 'sm_bronze_shield', name: 'Bronzový štít', icon: '🛡️', lvl: 8, xp: 40, time: 3500, output: 'bronze_shield', qty: 1, inputs: { bronze_bar: 2 } },
-                { id: 'sm_iron_bar', name: 'Železný ingot', icon: '⬜', lvl: 15, xp: 30, time: 3000, output: 'iron_bar', qty: 1, inputs: { iron_ore: 1 } },
-                { id: 'sm_iron_sword', name: 'Železný meč', icon: '⚔️', lvl: 20, xp: 75, time: 4000, output: 'iron_sword', qty: 1, inputs: { iron_bar: 3 } },
-                { id: 'sm_iron_armor', name: 'Železná zbroj', icon: '🦺', lvl: 25, xp: 110, time: 4800, output: 'iron_armor', qty: 1, inputs: { iron_bar: 4 } },
-                { id: 'sm_silver_bar', name: 'Stříbrný ingot', icon: '🪙', lvl: 30, xp: 60, time: 3500, output: 'silver_bar', qty: 1, inputs: { silver_ore: 1 } },
-            ],
-
-            // Nepřátelé v boji
-            monsters: [
-                {
-                    id: 'rat', name: 'Lesní krysa', icon: '🐀', lvl: 1, maxHp: 35, attack: 5, defense: 1, speed: 2600,
-                    gold: [4, 10], xp: 15,
-                    loot: [{ item: 'bread', chance: 0.25, qty: 1 }]
-                },
-                {
-                    id: 'boar', name: 'Divoký kanec', icon: '🐗', lvl: 8, maxHp: 75, attack: 11, defense: 4, speed: 2800,
-                    gold: [12, 24], xp: 35,
-                    loot: [{ item: 'bread', chance: 0.35, qty: 1 }, { item: 'copper_ore', chance: 0.2, qty: 2 }]
-                },
-                {
-                    id: 'goblin', name: 'Gobliní zloděj', icon: '👺', lvl: 18, maxHp: 130, attack: 18, defense: 8, speed: 2200,
-                    gold: [25, 50], xp: 70,
-                    loot: [{ item: 'iron_ore', chance: 0.25, qty: 2 }, { item: 'bronze_sword', chance: 0.05, qty: 1 }]
-                },
-                {
-                    id: 'golem', name: 'Kamenný golem', icon: '🗿', lvl: 35, maxHp: 280, attack: 28, defense: 18, speed: 3500,
-                    gold: [60, 120], xp: 160,
-                    loot: [{ item: 'silver_ore', chance: 0.3, qty: 2 }, { item: 'moon_ore', chance: 0.08, qty: 1 }]
-                },
-            ],
-
-            // Vylepšení v obchodě
-            shopUpgrades: [
-                { id: 'bank_slot', name: 'Rozšíření banky (+4 sloty)', icon: '🎒', desc: 'Zvýší maximální počet různých předmětů v bance.', baseCost: 100, costMult: 1.8 },
-                { id: 'axe_lvl', name: 'Lepší sekera (-10% čas)', icon: '🪓', desc: 'Zrychluje kácení stromů v Dřevorubectví.', baseCost: 150, costMult: 2.5, maxLvl: 5 },
-                { id: 'pickaxe_lvl', name: 'Lepší krumpáč (-10% čas)', icon: '⛏️', desc: 'Zrychluje těžbu rud v Těžbě.', baseCost: 150, costMult: 2.5, maxLvl: 5 },
-            ]
+    // Generování výzbroje napříč tiery a sloty
+    TIERS.forEach((tier, tIdx) => {
+      const mult = tIdx + 1;
+      const keyTier = tier.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      SLOTS.forEach(slot => {
+        const id = `eq_${keyTier}_${slot}`;
+        ITEMS[id] = {
+          name: `${tier} – ${SLOT_LABELS[slot]}`,
+          type: "equip",
+          slot,
+          tier: tIdx,
+          atk: slot === "weapon" ? 4 * mult : 0,
+          def: slot === "shield" ? 4 * mult : slot === "armor" ? 5 * mult : (slot === "helm" || slot === "legs" ? 2 * mult : 0),
+          hp: slot === "armor" ? 15 * mult : slot === "legs" ? 10 * mult : 0
         };
-
-        /* ==========================================================================
-           2. STAV HRY (GameState)
-           ========================================================================== */
-        const createDefaultState = () => ({
-            gold: 50,
-            bankSlots: 12,
-            bank: {
-                bread: 5,
-            },
-            skills: {
-                woodcutting: { xp: 0 },
-                mining: { xp: 0 },
-                smithing: { xp: 0 },
-                combat: { xp: 0 },
-            },
-            mastery: {}, // { 'wc_birch': xp, ... }
-            upgrades: {
-                bank_slot: 0,
-                axe_lvl: 0,
-                pickaxe_lvl: 0,
-            },
-            equipment: {
-                weapon: null,
-                shield: null,
-                armor: null,
-            },
-            combat: {
-                hp: 100,
-                maxHp: 100,
-                activeMonsterId: null,
-                monsterHp: 0,
-                playerTimer: 0,
-                monsterTimer: 0,
-                autoEat: true,
-                kills: 0,
-            },
-            activeAction: null, // { type: 'woodcutting'|'mining'|'smithing', id: 'wc_birch', progress: 0 }
-            stats: {
-                itemsGathered: 0,
-                itemsCrafted: 0,
-                goldEarned: 50,
-                monstersDefeated: 0,
-            },
-            lastSave: Date.now()
-        });
-
-        let state = createDefaultState();
-
-        /* ==========================================================================
-           3. HERNÍ ENGINE (Logika, výpočty, smyčka, ukládání)
-           ========================================================================== */
-        const Engine = {
-            currentTab: 'woodcutting',
-            lastFrameTime: Date.now(),
-            saveInterval: null,
-
-            init() {
-                this.loadGame();
-                this.calculateOfflineProgress();
-                UI.init();
-                UI.switchTab(this.currentTab);
-                UI.updateHeader();
-                UI.updateSidebarBadges();
-
-                this.lastFrameTime = Date.now();
-                requestAnimationFrame(() => this.gameLoop());
-
-                // Auto-save každých 10 sekund
-                this.saveInterval = setInterval(() => this.saveGame(false), 10000);
-            },
-
-            // Výpočet úrovně z XP
-            getLevelFromXp(xp) {
-                for (let lvl = 1; lvl < 99; lvl++) {
-                    if (xp < GAME_DATA.xpTable[lvl + 1]) return lvl;
-                }
-                return 99;
-            },
-
-            getXpForNextLevel(xp) {
-                const lvl = this.getLevelFromXp(xp);
-                if (lvl >= 99) return { current: 1, max: 1, pct: 100 };
-                const prev = GAME_DATA.xpTable[lvl];
-                const next = GAME_DATA.xpTable[lvl + 1];
-                return {
-                    current: xp - prev,
-                    max: next - prev,
-                    pct: Math.min(100, Math.max(0, ((xp - prev) / (next - prev)) * 100))
-                };
-            },
-
-            // Výpočet času akce s ohledem na vylepšení a Mastery
-            getActionTime(skill, action) {
-                let time = action.time;
-                // Bonus z obchodu
-                if (skill === 'woodcutting') time *= (1 - (state.upgrades.axe_lvl * 0.1));
-                if (skill === 'mining') time *= (1 - (state.upgrades.pickaxe_lvl * 0.1));
-                // Bonus z Mastery (až -15% na lvl 99)
-                const mXp = state.mastery[action.id] || 0;
-                const mLvl = this.getLevelFromXp(mXp);
-                time *= (1 - (mLvl * 0.0015));
-                return Math.max(500, Math.floor(time));
-            },
-
-            // Šance na dvojnásobný zisk z Mastery
-            getDoubleChance(actionId) {
-                const mLvl = this.getLevelFromXp(state.mastery[actionId] || 0);
-                return Math.min(0.5, mLvl * 0.005); // až 50% na lvl 99
-            },
-
-            // Banka helpers
-            getBankCount() {
-                return Object.keys(state.bank).filter(k => state.bank[k] > 0).length;
-            },
-
-            addItem(itemId, qty = 1) {
-                if (!GAME_DATA.items[itemId]) return false;
-                if (state.bank[itemId] && state.bank[itemId] > 0) {
-                    state.bank[itemId] += qty;
-                    return true;
-                }
-                if (this.getBankCount() >= state.bankSlots) {
-                    UI.toast('Banka je plná! Prodej nebo rozšiř sloty.', 'error');
-                    return false;
-                }
-                state.bank[itemId] = qty;
-                return true;
-            },
-
-            removeItem(itemId, qty = 1) {
-                if (!state.bank[itemId] || state.bank[itemId] < qty) return false;
-                state.bank[itemId] -= qty;
-                if (state.bank[itemId] <= 0) delete state.bank[itemId];
-                return true;
-            },
-
-            hasInputs(inputs) {
-                for (const [id, qty] of Object.entries(inputs)) {
-                    if ((state.bank[id] || 0) < qty) return false;
-                }
-                return true;
-            },
-
-            // Spuštění / Zastavení akce
-            startAction(type, id) {
-                // Pokud běží boj, zastavíme ho
-                if (state.combat.activeMonsterId) {
-                    state.combat.activeMonsterId = null;
-                }
-
-                // Kontrola levelu a surovin
-                const list = GAME_DATA[type];
-                const action = list.find(a => a.id === id);
-                if (!action) return;
-
-                const skillLvl = this.getLevelFromXp(state.skills[type].xp);
-                if (skillLvl < action.lvl) {
-                    UI.toast(`Potřebuješ úroveň ${action.lvl}!`, 'error');
-                    return;
-                }
-
-                if (type === 'smithing' && !this.hasInputs(action.inputs)) {
-                    UI.toast('Nemáš dostatek surovin v bance!', 'error');
-                    return;
-                }
-
-                if (state.activeAction && state.activeAction.id === id) {
-                    this.stopAction();
-                    return;
-                }
-
-                state.activeAction = { type, id, progress: 0 };
-                UI.toast(`Začínáš: ${action.name}`, 'info');
-                UI.renderCurrentTab();
-                UI.updateHeader();
-            },
-
-            stopAction() {
-                state.activeAction = null;
-                state.combat.activeMonsterId = null;
-                UI.renderCurrentTab();
-                UI.updateHeader();
-            },
-
-            // Dokončení jedné sběrné/výrobní akce
-            completeAction(actionState) {
-                const { type, id } = actionState;
-                const action = GAME_DATA[type].find(a => a.id === id);
-                if (!action) return false;
-
-                if (type === 'smithing') {
-                    if (!this.hasInputs(action.inputs)) {
-                        UI.toast('Došly suroviny pro kovářství!', 'error');
-                        this.stopAction();
-                        return false;
-                    }
-                    // Odečti vstupy
-                    for (const [inId, inQty] of Object.entries(action.inputs)) {
-                        this.removeItem(inId, inQty);
-                    }
-                    const isDouble = Math.random() < this.getDoubleChance(id);
-                    const totalQty = action.qty * (isDouble ? 2 : 1);
-                    if (!this.addItem(action.output, totalQty)) {
-                        this.stopAction();
-                        return false;
-                    }
-                    state.stats.itemsCrafted += totalQty;
-                    if (isDouble) UI.toast(`Mistrovská práce! 2x ${GAME_DATA.items[action.output].name}`, 'success');
-                } else {
-                    const isDouble = Math.random() < this.getDoubleChance(id);
-                    const qty = isDouble ? 2 : 1;
-                    if (!this.addItem(action.item, qty)) {
-                        this.stopAction();
-                        return false;
-                    }
-                    state.stats.itemsGathered += qty;
-                    if (isDouble) UI.toast(`Štěstí! Získal jsi 2x ${GAME_DATA.items[action.item].name}`, 'success');
-                }
-
-                // Přidání XP a Mastery XP
-                state.skills[type].xp += action.xp;
-                state.mastery[id] = (state.mastery[id] || 0) + Math.max(5, Math.floor(action.xp * 0.6));
-
-                return true;
-            },
-
-            // Soubojový systém
-            getPlayerStats() {
-                let attack = 4 + this.getLevelFromXp(state.skills.combat.xp);
-                let defense = 2 + Math.floor(this.getLevelFromXp(state.skills.combat.xp) / 2);
-                let speed = 2800;
-                let maxHp = 100 + (this.getLevelFromXp(state.skills.combat.xp) - 1) * 5;
-
-                Object.values(state.equipment).forEach(itemId => {
-                    if (!itemId) return;
-                    const item = GAME_DATA.items[itemId];
-                    if (item && item.stats) {
-                        if (item.stats.attack) attack += item.stats.attack;
-                        if (item.stats.defense) defense += item.stats.defense;
-                        if (item.stats.speed) speed = item.stats.speed;
-                        if (item.stats.maxHp) maxHp += item.stats.maxHp;
-                    }
-                });
-
-                state.combat.maxHp = maxHp;
-                if (state.combat.hp > maxHp) state.combat.hp = maxHp;
-                return { attack, defense, speed, maxHp };
-            },
-
-            startCombat(monsterId) {
-                const monster = GAME_DATA.monsters.find(m => m.id === monsterId);
-                if (!monster) return;
-
-                state.activeAction = null; // Zastav skillování
-                state.combat.activeMonsterId = monsterId;
-                state.combat.monsterHp = monster.maxHp;
-                state.combat.playerTimer = 0;
-                state.combat.monsterTimer = 0;
-
-                UI.toast(`Vstupuješ do boje: ${monster.name}!`, 'info');
-                UI.renderCurrentTab();
-                UI.updateHeader();
-            },
-
-            eatFood(silent = false) {
-                if (!state.bank.bread || state.bank.bread <= 0) return false;
-                const stats = this.getPlayerStats();
-                if (state.combat.hp >= stats.maxHp) return false;
-
-                this.removeItem('bread', 1);
-                state.combat.hp = Math.min(stats.maxHp, state.combat.hp + GAME_DATA.items.bread.heal);
-                if (!silent) UI.toast('Snědl jsi chléb (+30 HP)', 'success');
-                return true;
-            },
-
-            processCombatTick(dt) {
-                const mId = state.combat.activeMonsterId;
-                if (!mId) return;
-                const monster = GAME_DATA.monsters.find(m => m.id === mId);
-                if (!monster) return;
-
-                const pStats = this.getPlayerStats();
-
-                // Auto-eat pokud HP < 50%
-                if (state.combat.autoEat && state.combat.hp < pStats.maxHp * 0.5) {
-                    this.eatFood(true);
-                }
-
-                // Hráčův útok
-                state.combat.playerTimer += dt;
-                if (state.combat.playerTimer >= pStats.speed) {
-                    state.combat.playerTimer -= pStats.speed;
-                    const dmg = Math.max(1, Math.floor((pStats.attack * (0.85 + Math.random() * 0.3)) - monster.defense * 0.4));
-                    state.combat.monsterHp -= dmg;
-
-                    if (state.combat.monsterHp <= 0) {
-                        // Výhra!
-                        const goldDrop = Math.floor(monster.gold[0] + Math.random() * (monster.gold[1] - monster.gold[0] + 1));
-                        state.gold += goldDrop;
-                        state.stats.goldEarned += goldDrop;
-                        state.stats.monstersDefeated += 1;
-                        state.skills.combat.xp += monster.xp;
-
-                        // Loot tabulka
-                        monster.loot.forEach(drop => {
-                            if (Math.random() < drop.chance) {
-                                this.addItem(drop.item, drop.qty);
-                                UI.toast(`Kořist: ${drop.qty}x ${GAME_DATA.items[drop.item].name}`, 'success');
-                            }
-                        });
-
-                        // Respawn monstra
-                        state.combat.monsterHp = monster.maxHp;
-                        UI.updateHeader();
-                    }
-                }
-
-                // Útok monstra
-                state.combat.monsterTimer += dt;
-                if (state.combat.monsterTimer >= monster.speed) {
-                    state.combat.monsterTimer -= monster.speed;
-                    const dmg = Math.max(1, Math.floor((monster.attack * (0.85 + Math.random() * 0.3)) - pStats.defense * 0.4));
-                    state.combat.hp -= dmg;
-
-                    if (state.combat.hp <= 0) {
-                        // Porážka
-                        state.combat.hp = Math.floor(pStats.maxHp * 0.5);
-                        state.combat.activeMonsterId = null;
-                        UI.toast('Byl jsi poražen! Zotavuješ se s 50% HP.', 'error');
-                        UI.renderCurrentTab();
-                    }
-                }
-            },
-
-            // Hlavní herní smyčka
-            gameLoop() {
-                const now = Date.now();
-                const dt = Math.min(200, now - this.lastFrameTime);
-                this.lastFrameTime = now;
-
-                // Zpracování aktivní akce
-                if (state.activeAction) {
-                    const { type, id } = state.activeAction;
-                    const action = GAME_DATA[type].find(a => a.id === id);
-                    if (action) {
-                        const reqTime = this.getActionTime(type, action);
-                        state.activeAction.progress += dt;
-                        if (state.activeAction.progress >= reqTime) {
-                            state.activeAction.progress -= reqTime;
-                            this.completeAction(state.activeAction);
-                            UI.updateSidebarBadges();
-                            if (['woodcutting', 'mining', 'smithing', 'bank'].includes(this.currentTab)) {
-                                UI.renderCurrentTab();
-                            }
-                        }
-                    }
-                }
-
-                // Zpracování boje
-                if (state.combat.activeMonsterId) {
-                    this.processCombatTick(dt);
-                    if (this.currentTab === 'combat') {
-                        UI.updateCombatBars();
-                    }
-                }
-
-                UI.updateHeaderBars();
-                UI.updateActiveSkillBar();
-
-                requestAnimationFrame(() => this.gameLoop());
-            },
-
-            // Ukládání a načítání
-            saveGame(showToast = false) {
-                state.lastSave = Date.now();
-                try {
-                    localStorage.setItem('kroniky_zeleza_save', JSON.stringify(state));
-                    if (showToast) UI.toast('Hra úspěšně uložena!', 'success');
-                } catch (e) {
-                    console.error('Chyba při ukládání:', e);
-                }
-            },
-
-            loadGame() {
-                try {
-                    const saved = localStorage.getItem('kroniky_zeleza_save');
-                    if (saved) {
-                        const parsed = JSON.parse(saved);
-                        state = { ...createDefaultState(), ...parsed };
-                        // Oprava případných chybějících vnořených objektů
-                        state.skills = { ...createDefaultState().skills, ...parsed.skills };
-                        state.upgrades = { ...createDefaultState().upgrades, ...parsed.upgrades };
-                        state.equipment = { ...createDefaultState().equipment, ...parsed.equipment };
-                        state.combat = { ...createDefaultState().combat, ...parsed.combat };
-                        state.stats = { ...createDefaultState().stats, ...parsed.stats };
-                    }
-                } catch (e) {
-                    console.error('Chyba při načítání:', e);
-                }
-            },
-
-            resetGame() {
-                localStorage.removeItem('kroniky_zeleza_save');
-                state = createDefaultState();
-                UI.closeModal();
-                UI.switchTab('woodcutting');
-                UI.updateHeader();
-                UI.updateSidebarBadges();
-                UI.toast('Postup byl resetován.', 'info');
-            },
-
-            // Offline progrese (max 12 hodin)
-            calculateOfflineProgress() {
-                if (!state.activeAction) return;
-                const now = Date.now();
-                let diffMs = now - (state.lastSave || now);
-                const maxOfflineMs = 12 * 60 * 60 * 1000; // 12 hodin
-                if (diffMs < 60000) return; // méně než minuta ignorovat
-                if (diffMs > maxOfflineMs) diffMs = maxOfflineMs;
-
-                const { type, id } = state.activeAction;
-                const action = GAME_DATA[type].find(a => a.id === id);
-                if (!action) return;
-
-                const reqTime = this.getActionTime(type, action);
-                const possibleCompletions = Math.floor(diffMs / reqTime);
-                if (possibleCompletions <= 0) return;
-
-                let actualCompletions = 0;
-                let gainedItems = 0;
-                let gainedXp = 0;
-
-                for (let i = 0; i < possibleCompletions; i++) {
-                    if (type === 'smithing') {
-                        if (!this.hasInputs(action.inputs)) break;
-                        for (const [inId, inQty] of Object.entries(action.inputs)) this.removeItem(inId, inQty);
-                        const qty = action.qty;
-                        if (!this.addItem(action.output, qty)) break;
-                        gainedItems += qty;
-                    } else {
-                        if (!this.addItem(action.item, 1)) break;
-                        gainedItems += 1;
-                    }
-                    gainedXp += action.xp;
-                    state.skills[type].xp += action.xp;
-                    state.mastery[id] = (state.mastery[id] || 0) + Math.max(5, Math.floor(action.xp * 0.6));
-                    actualCompletions++;
-                }
-
-                if (actualCompletions > 0) {
-                    const mins = Math.floor(diffMs / 60000);
-                    const hrs = Math.floor(mins / 60);
-                    const timeStr = hrs > 0 ? `${hrs}h ${mins % 60}m` : `${mins}m`;
-
-                    UI.showModal(`
-                        <div class="text-center">
-                            <div class="text-4xl mb-2">⏳</div>
-                            <h3 class="text-xl font-bold text-amber-400 mb-1">Vítej zpět!</h3>
-                            <p class="text-sm text-slate-400 mb-4">Byl jsi pryč <span class="text-slate-200 font-semibold">${timeStr}</span></p>
-                            <div class="bg-slate-800 rounded-xl p-4 text-left space-y-2 mb-5 text-sm">
-                                <div class="flex justify-between">
-                                    <span class="text-slate-400">Aktivní akce:</span>
-                                    <span class="font-semibold text-slate-100">${action.icon} ${action.name}</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-slate-400">Získáno předmětů:</span>
-                                    <span class="font-semibold text-emerald-400">+${gainedItems} ks</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-slate-400">Získáno XP:</span>
-                                    <span class="font-semibold text-sky-400">+${gainedXp.toLocaleString('cs-CZ')} XP</span>
-                                </div>
-                            </div>
-                            <button onclick="UI.closeModal()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-xl transition">
-                                Pokračovat ve hře
-                            </button>
-                        </div>
-                    `);
-                }
-            },
-
-            // Obchod a banka akce
-            sellItem(itemId, qty = 1) {
-                const item = GAME_DATA.items[itemId];
-                if (!item) return;
-                const available = state.bank[itemId] || 0;
-                const sellQty = qty === 'all' ? available : Math.min(available, qty);
-                if (sellQty <= 0) return;
-
-                this.removeItem(itemId, sellQty);
-                const totalGold = item.value * sellQty;
-                state.gold += totalGold;
-                state.stats.goldEarned += totalGold;
-                UI.toast(`Prodáno ${sellQty}x ${item.name} za ${totalGold} zlata`, 'success');
-                UI.updateHeader();
-                UI.renderCurrentTab();
-            },
-
-            equipItem(itemId) {
-                const item = GAME_DATA.items[itemId];
-                if (!item || item.type !== 'equip') return;
-
-                const currentEquipped = state.equipment[item.slot];
-                if (currentEquipped) {
-                    this.addItem(currentEquipped, 1);
-                }
-                this.removeItem(itemId, 1);
-                state.equipment[item.slot] = itemId;
-                this.getPlayerStats(); // Přepočet HP
-                UI.toast(`Nasazeno: ${item.name}`, 'info');
-                UI.renderCurrentTab();
-            },
-
-            unequipItem(slot) {
-                const itemId = state.equipment[slot];
-                if (!itemId) return;
-                if (this.addItem(itemId, 1)) {
-                    state.equipment[slot] = null;
-                    this.getPlayerStats();
-                    UI.renderCurrentTab();
-                }
-            },
-
-            buyUpgrade(upgradeId) {
-                const upg = GAME_DATA.shopUpgrades.find(u => u.id === upgradeId);
-                if (!upg) return;
-                const lvl = state.upgrades[upgradeId] || 0;
-                if (upg.maxLvl && lvl >= upg.maxLvl) return;
-
-                const cost = Math.floor(upg.baseCost * Math.pow(upg.costMult, lvl));
-                if (state.gold < cost) {
-                    UI.toast('Nemáš dostatek zlata!', 'error');
-                    return;
-                }
-
-                state.gold -= cost;
-                state.upgrades[upgradeId] = lvl + 1;
-                if (upgradeId === 'bank_slot') state.bankSlots += 4;
-
-                UI.toast(`Zakoupeno: ${upg.name}`, 'success');
-                UI.updateHeader();
-                UI.renderCurrentTab();
-            },
-
-            buyFood(qty = 1) {
-                const cost = 15 * qty;
-                if (state.gold < cost) {
-                    UI.toast('Nemáš dostatek zlata!', 'error');
-                    return;
-                }
-                if (this.addItem('bread', qty)) {
-                    state.gold -= cost;
-                    UI.toast(`Koupeno ${qty}x Chléb`, 'success');
-                    UI.updateHeader();
-                    UI.renderCurrentTab();
-                }
+      });
+    });
+
+    const FISHING_SPOTS = [
+      { id: "f1", name: "Lesní potok", fish: "fish_trout", time: 2.2, xp: 18, req: 1 },
+      { id: "f2", name: "Řeka Železnice", fish: "fish_pike", time: 3.1, xp: 34, req: 10 },
+      { id: "f3", name: "Mlžné jezero", fish: "fish_eel", time: 4.0, xp: 62, req: 22 },
+      { id: "f4", name: "Černý příkop", fish: "fish_leviathan", time: 5.2, xp: 115, req: 35 }
+    ];
+
+    const COOKING_RECIPES = [
+      { id: "c1", raw: "fish_trout", out: "food_trout", time: 2.0, xp: 22, req: 1 },
+      { id: "c2", raw: "fish_pike", out: "food_pike", time: 2.8, xp: 42, req: 10 },
+      { id: "c3", raw: "fish_eel", out: "food_eel", time: 3.5, xp: 75, req: 22 },
+      { id: "c4", raw: "fish_leviathan", out: "food_leviathan", time: 4.5, xp: 135, req: 35 }
+    ];
+
+    const SMITH_RECIPES = TIERS.map((tier, idx) => {
+      const keyTier = tier.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const oreMap = ["ore_copper", "ore_iron", "ore_steel", "ore_mithril"];
+      return {
+        id: `sm_${keyTier}`,
+        tierName: tier,
+        ore: oreMap[idx],
+        bar: `bar_${keyTier}`,
+        req: 1 + idx * 12,
+        time: 2.4 + idx * 0.9,
+        xp: 28 * (idx + 1)
+      };
+    });
+
+    const GEAR_RECIPES = TIERS.flatMap((tier, tIdx) => {
+      const keyTier = tier.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const barId = `bar_${keyTier}`;
+      return SLOTS.map((slot, sIdx) => ({
+        id: `gr_${keyTier}_${slot}`,
+        out: `eq_${keyTier}_${slot}`,
+        bar: barId,
+        barsCost: (sIdx === 3 ? 4 : sIdx === 0 ? 3 : 2) + Math.floor(tIdx / 2),
+        woodCost: slot === "weapon" ? 2 + tIdx : 0,
+        req: 1 + tIdx * 10 + sIdx * 2,
+        time: 3.0 + tIdx * 1.1,
+        xp: 45 * (tIdx + 1)
+      }));
+    });
+
+    const DUNGEONS = [
+      {
+        id: "d_crypt",
+        name: "Krypta Stínů",
+        waves: [
+          { name: "Kostlivec", hp: 90, atk: 8, gold: 15 },
+          { name: "Ghúl", hp: 140, atk: 12, gold: 25 }
+        ],
+        boss: { name: "Pán Krypt", hp: 260, atk: 18, gold: 80 },
+        chest: "chest_crypt"
+      },
+      {
+        id: "d_forge",
+        name: "Spálená Slévárna",
+        waves: [
+          { name: "Strážce strusky", hp: 240, atk: 19, gold: 45 },
+          { name: "Golem z kovu", hp: 340, atk: 25, gold: 70 }
+        ],
+        boss: { name: "Arcimistr Kladiv", hp: 620, atk: 36, gold: 220 },
+        chest: "chest_forge"
+      },
+      {
+        id: "d_abyss",
+        name: "Propast Oceli",
+        waves: [
+          { name: "Stínový rytíř", hp: 520, atk: 38, gold: 110 },
+          { name: "Krakenův posel", hp: 780, atk: 48, gold: 160 }
+        ],
+        boss: { name: "Vévoda Zkázy", hp: 1350, atk: 68, gold: 550 },
+        chest: "chest_abyss"
+      }
+    ];
+
+    function defaultState() {
+      return {
+        gold: 0,
+        lastTick: Date.now(),
+        activeTab: "gathering",
+        activeJob: null, // { kind, id, progress }
+        skills: {
+          woodcutting: { xp: 0, lvl: 1 },
+          mining: { xp: 0, lvl: 1 },
+          fishing: { xp: 0, lvl: 1 },
+          cooking: { xp: 0, lvl: 1 },
+          smithing: { xp: 0, lvl: 1 },
+          combat: { xp: 0, lvl: 1 }
+        },
+        mastery: {},
+        bank: { wood: 10, ore_copper: 12, fish_trout: 5, food_trout: 5 },
+        equip: { weapon: null, shield: null, helm: null, armor: null, legs: null },
+        equippedFood: "food_trout",
+        combat: {
+          inDungeon: null, // { id, waveIdx, isBoss, enemyHp, enemyMaxHp, playerHp, atkTimer, enemyTimer }
+          kills: 0,
+          bosses: 0
+        },
+        logs: ["Hra inicializována. Suroviny a postup se ukládají do localStorage."]
+      };
+    }
+
+    function xpForLevel(lvl) {
+      return Math.floor(80 * Math.pow(1.16, lvl - 1));
+    }
+
+    function addLog(msg) {
+      state.logs.unshift(`[${new Date().toLocaleTimeString("cs-CZ")}] ${msg}`);
+      if (state.logs.length > 60) state.logs.pop();
+    }
+
+    function addXp(skillKey, amount) {
+      const s = state.skills[skillKey];
+      if (!s) return;
+      s.xp += amount;
+      while (s.xp >= xpForLevel(s.lvl)) {
+        s.xp -= xpForLevel(s.lvl);
+        s.lvl += 1;
+        addLog(`🎉 Skill ${skillKey} dosáhl úrovně ${s.lvl}!`);
+      }
+    }
+
+    function addMastery(key, amount = 10) {
+      state.mastery[key] = (state.mastery[key] || 0) + amount;
+    }
+
+    function getMasteryBonus(key) {
+      const m = state.mastery[key] || 0;
+      const lvl = Math.min(50, Math.floor(m / 100));
+      return { lvl, speedMult: 1 + lvl * 0.01, doubleChance: Math.min(0.35, lvl * 0.007) };
+    }
+
+    function getCombatStats() {
+      let atk = 8, def = 2, maxHp = 120;
+      for (const slot of SLOTS) {
+        const itemId = state.equip[slot];
+        if (itemId && ITEMS[itemId]) {
+          atk += ITEMS[itemId].atk || 0;
+          def += ITEMS[itemId].def || 0;
+          maxHp += ITEMS[itemId].hp || 0;
+        }
+      }
+      atk += (state.skills.combat.lvl - 1) * 2;
+      maxHp += (state.skills.combat.lvl - 1) * 10;
+      return { atk, def, maxHp };
+    }
+
+    function loadState() {
+      let raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) {
+        for (const k of LEGACY_KEYS) {
+          const old = localStorage.getItem(k);
+          if (old) { raw = old; break; }
+        }
+      }
+      const base = defaultState();
+      if (!raw) return base;
+      try {
+        const parsed = JSON.parse(raw);
+        const merged = {
+          ...base,
+          ...parsed,
+          skills: { ...base.skills, ...(parsed.skills || {}) },
+          mastery: { ...(parsed.mastery || {}) },
+          bank: { ...base.bank, ...(parsed.bank || {}) },
+          equip: { ...base.equip, ...(parsed.equip || {}) },
+          combat: { ...base.combat, ...(parsed.combat || {}) },
+          logs: Array.isArray(parsed.logs) ? parsed.logs.slice(0, 60) : base.logs
+        };
+        merged.lastTick = Date.now();
+        return merged;
+      } catch {
+        return base;
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      state.lastTick = Date.now();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    }
+
+    function startJob(kind, id) {
+      state.activeJob = { kind, id, progress: 0 };
+      saveState();
+      render();
+    }
+
+    function stopJob() {
+      state.activeJob = null;
+      saveState();
+      render();
+    }
+
+    function startDungeon(dungeonId) {
+      const d = DUNGEONS.find(x => x.id === dungeonId);
+      if (!d) return;
+      const stats = getCombatStats();
+      const first = d.waves[0];
+      state.combat.inDungeon = {
+        id: d.id,
+        waveIdx: 0,
+        isBoss: false,
+        enemyName: first.name,
+        enemyHp: first.hp,
+        enemyMaxHp: first.hp,
+        playerHp: stats.maxHp,
+        atkTimer: 0,
+        enemyTimer: 0
+      };
+      state.activeTab = "dungeons";
+      addLog(`⚔️ Vstupuješ do dungeonu: ${d.name}`);
+      saveState();
+      render();
+    }
+
+    function openChest(itemId) {
+      if ((state.bank[itemId] || 0) <= 0) return;
+      state.bank[itemId] -= 1;
+      const chest = ITEMS[itemId];
+      const poolByTier = [
+        ["eq_bronz_weapon", "eq_bronz_shield", "eq_bronz_helm", "eq_bronz_armor", "eq_bronz_legs"],
+        ["eq_zelezo_weapon", "eq_zelezo_shield", "eq_zelezo_armor", "eq_ocel_weapon"],
+        ["eq_ocel_armor", "eq_mithril_weapon", "eq_mithril_shield", "eq_mithril_armor", "eq_mithril_legs"]
+      ];
+      const pool = poolByTier[chest.tier] || poolByTier[0];
+      const reward = pool[Math.floor(Math.random() * pool.length)];
+      const bonusGold = (chest.tier + 1) * 90;
+      state.bank[reward] = (state.bank[reward] || 0) + 1;
+      state.gold += bonusGold;
+      addLog(`🎁 Otevřel jsi ${chest.name}: získal jsi ${ITEMS[reward].name} + ${bonusGold} zlata!`);
+      saveState();
+      render();
+    }
+
+    function tick(dtSec) {
+      // 1. Produkční joby
+      if (state.activeJob) {
+        const job = state.activeJob;
+        let duration = 2.5;
+        let masteryKey = job.id;
+
+        if (job.kind === "woodcutting") duration = 2.2;
+        if (job.kind === "mining") duration = 2.6;
+        if (job.kind === "fishing") {
+          const spot = FISHING_SPOTS.find(s => s.id === job.id);
+          if (!spot) { state.activeJob = null; return; }
+          duration = spot.time;
+        }
+        if (job.kind === "cooking") {
+          const rec = COOKING_RECIPES.find(r => r.id === job.id);
+          if (!rec || (state.bank[rec.raw] || 0) <= 0) { state.activeJob = null; return; }
+          duration = rec.time;
+        }
+        if (job.kind === "smelt") {
+          const rec = SMITH_RECIPES.find(r => r.id === job.id);
+          if (!rec || (state.bank[rec.ore] || 0) <= 0) { state.activeJob = null; return; }
+          duration = rec.time;
+        }
+        if (job.kind === "craft_gear") {
+          const rec = GEAR_RECIPES.find(r => r.id === job.id);
+          const hasBar = (state.bank[rec.bar] || 0) >= rec.barsCost;
+          const hasWood = (state.bank.wood || 0) >= rec.woodCost;
+          if (!rec || !hasBar || !hasWood) { state.activeJob = null; return; }
+          duration = rec.time;
+        }
+
+        const mBonus = getMasteryBonus(masteryKey);
+        job.progress += (dtSec * mBonus.speedMult) / duration;
+
+        while (job.progress >= 1 && state.activeJob) {
+          job.progress -= 1;
+          const qty = Math.random() < mBonus.doubleChance ? 2 : 1;
+
+          if (job.kind === "woodcutting") {
+            state.bank.wood = (state.bank.wood || 0) + qty;
+            addXp("woodcutting", 16 * qty);
+            addMastery(masteryKey, 12);
+          } else if (job.kind === "mining") {
+            const ore = state.skills.mining.lvl >= 25 ? "ore_mithril" : state.skills.mining.lvl >= 15 ? "ore_steel" : state.skills.mining.lvl >= 7 ? "ore_iron" : "ore_copper";
+            state.bank[ore] = (state.bank[ore] || 0) + qty;
+            addXp("mining", 22 * qty);
+            addMastery(masteryKey, 12);
+          } else if (job.kind === "fishing") {
+            const spot = FISHING_SPOTS.find(s => s.id === job.id);
+            state.bank[spot.fish] = (state.bank[spot.fish] || 0) + qty;
+            addXp("fishing", spot.xp * qty);
+            addMastery(masteryKey, 14);
+          } else if (job.kind === "cooking") {
+            const rec = COOKING_RECIPES.find(r => r.id === job.id);
+            if ((state.bank[rec.raw] || 0) <= 0) { state.activeJob = null; break; }
+            state.bank[rec.raw] -= 1;
+            state.bank[rec.out] = (state.bank[rec.out] || 0) + qty;
+            addXp("cooking", rec.xp * qty);
+            addMastery(masteryKey, 14);
+          } else if (job.kind === "smelt") {
+            const rec = SMITH_RECIPES.find(r => r.id === job.id);
+            if ((state.bank[rec.ore] || 0) <= 0) { state.activeJob = null; break; }
+            state.bank[rec.ore] -= 1;
+            state.bank[rec.bar] = (state.bank[rec.bar] || 0) + qty;
+            addXp("smithing", rec.xp * qty);
+            addMastery(masteryKey, 15);
+          } else if (job.kind === "craft_gear") {
+            const rec = GEAR_RECIPES.find(r => r.id === job.id);
+            if ((state.bank[rec.bar] || 0) < rec.barsCost || (state.bank.wood || 0) < rec.woodCost) {
+              state.activeJob = null;
+              break;
             }
-        };
+            state.bank[rec.bar] -= rec.barsCost;
+            state.bank.wood -= rec.woodCost;
+            state.bank[rec.out] = (state.bank[rec.out] || 0) + 1;
+            addXp("smithing", rec.xp);
+            addMastery(masteryKey, 20);
+            addLog(`🔨 Ukováno: ${ITEMS[rec.out].name}`);
+          }
+        }
+      }
 
-        /* ==========================================================================
-           4. UŽIVATELSKÉ ROZHRANÍ (UI)
-           ========================================================================== */
-        const UI = {
-            init() {
-                const mobileBtn = document.getElementById('mobile-menu-btn');
-                const sidebar = document.getElementById('sidebar');
-                mobileBtn.addEventListener('click', () => {
-                    sidebar.classList.toggle('-translate-x-full');
-                });
-            },
+      // 2. Dungeon auto-boj
+      const dState = state.combat.inDungeon;
+      if (dState) {
+        const d = DUNGEONS.find(x => x.id === dState.id);
+        const stats = getCombatStats();
+        dState.atkTimer += dtSec;
+        dState.enemyTimer += dtSec;
 
-            switchTab(tab) {
-                Engine.currentTab = tab;
-                // Zavřít mobilní menu po kliknutí
-                document.getElementById('sidebar').classList.add('-translate-x-full');
+        if (dState.atkTimer >= 1.3) {
+          dState.atkTimer -= 1.3;
+          const dmg = Math.max(4, stats.atk);
+          dState.enemyHp -= dmg;
+        }
 
-                // Zvýraznit aktivní tlačítko
-                document.querySelectorAll('.nav-btn').forEach(btn => {
-                    if (btn.dataset.tab === tab) {
-                        btn.classList.add('bg-slate-800', 'text-amber-400', 'border', 'border-slate-700');
-                        btn.classList.remove('text-slate-300');
-                    } else {
-                        btn.classList.remove('bg-slate-800', 'text-amber-400', 'border', 'border-slate-700');
-                        btn.classList.add('text-slate-300');
-                    }
-                });
+        if (dState.enemyTimer >= 1.9) {
+          dState.enemyTimer -= 1.9;
+          const enemyAtk = dState.isBoss ? d.boss.atk : d.waves[dState.waveIdx].atk;
+          const taken = Math.max(1, enemyAtk - Math.floor(stats.def * 0.5));
+          dState.playerHp -= taken;
 
-                this.renderCurrentTab();
-            },
-
-            updateHeader() {
-                document.getElementById('ui-gold').textContent = state.gold.toLocaleString('cs-CZ');
-                const slotsText = `${Engine.getBankCount()}/${state.bankSlots}`;
-                document.getElementById('ui-bank-slots').textContent = slotsText;
-                document.getElementById('nav-bank-badge').textContent = slotsText;
-            },
-
-            updateHeaderBars() {
-                const iconEl = document.getElementById('topbar-action-icon');
-                const nameEl = document.getElementById('topbar-action-name');
-                const timerEl = document.getElementById('topbar-action-timer');
-                const barEl = document.getElementById('topbar-action-bar');
-                const stopBtn = document.getElementById('topbar-stop-btn');
-
-                if (state.activeAction) {
-                    const { type, id, progress } = state.activeAction;
-                    const action = GAME_DATA[type].find(a => a.id === id);
-                    const reqTime = Engine.getActionTime(type, action);
-                    const pct = Math.min(100, (progress / reqTime) * 100);
-
-                    iconEl.textContent = action.icon;
-                    nameEl.textContent = action.name;
-                    timerEl.textContent = `${((reqTime - progress) / 1000).toFixed(1)}s`;
-                    barEl.style.width = `${pct}%`;
-                    barEl.className = 'bg-sky-500 h-1.5 rounded-full progress-bar-fill';
-                    stopBtn.classList.remove('hidden');
-                } else if (state.combat.activeMonsterId) {
-                    const monster = GAME_DATA.monsters.find(m => m.id === state.combat.activeMonsterId);
-                    iconEl.textContent = monster.icon;
-                    nameEl.textContent = `Boj: ${monster.name}`;
-                    timerEl.textContent = `${Math.max(0, state.combat.monsterHp)} HP`;
-                    barEl.style.width = `${Math.max(0, (state.combat.monsterHp / monster.maxHp) * 100)}%`;
-                    barEl.className = 'bg-rose-500 h-1.5 rounded-full progress-bar-fill';
-                    stopBtn.classList.remove('hidden');
-                } else {
-                    iconEl.textContent = '💤';
-                    nameEl.textContent = 'Žádná aktivní akce';
-                    timerEl.textContent = '';
-                    barEl.style.width = '0%';
-                    stopBtn.classList.add('hidden');
-                }
-
-                // HP badge v sidebaru
-                const pStats = Engine.getPlayerStats();
-                document.getElementById('nav-hp-badge').textContent = `${Math.max(0, state.combat.hp)}/${pStats.maxHp}`;
-            },
-
-            updateActiveSkillBar() {
-                if (!state.activeAction) return;
-                const activeBar = document.getElementById(`bar-${state.activeAction.id}`);
-                if (activeBar) {
-                    const action = GAME_DATA[state.activeAction.type].find(a => a.id === state.activeAction.id);
-                    const reqTime = Engine.getActionTime(state.activeAction.type, action);
-                    activeBar.style.width = `${Math.min(100, (state.activeAction.progress / reqTime) * 100)}%`;
-                }
-            },
-
-            updateCombatBars() {
-                const monster = GAME_DATA.monsters.find(m => m.id === state.combat.activeMonsterId);
-                if (!monster) return;
-                const pStats = Engine.getPlayerStats();
-
-                const pHpBar = document.getElementById('combat-player-hp-bar');
-                const pHpText = document.getElementById('combat-player-hp-text');
-                const pAtkBar = document.getElementById('combat-player-atk-bar');
-                const mHpBar = document.getElementById('combat-monster-hp-bar');
-                const mHpText = document.getElementById('combat-monster-hp-text');
-                const mAtkBar = document.getElementById('combat-monster-atk-bar');
-
-                if (pHpBar) pHpBar.style.width = `${Math.max(0, (state.combat.hp / pStats.maxHp) * 100)}%`;
-                if (pHpText) pHpText.textContent = `${Math.max(0, state.combat.hp)} / ${pStats.maxHp} HP`;
-                if (pAtkBar) pAtkBar.style.width = `${Math.min(100, (state.combat.playerTimer / pStats.speed) * 100)}%`;
-                if (mHpBar) mHpBar.style.width = `${Math.max(0, (state.combat.monsterHp / monster.maxHp) * 100)}%`;
-                if (mHpText) mHpText.textContent = `${Math.max(0, state.combat.monsterHp)} / ${monster.maxHp} HP`;
-                if (mAtkBar) mAtkBar.style.width = `${Math.min(100, (state.combat.monsterTimer / monster.speed) * 100)}%`;
-            },
-
-            updateSidebarBadges() {
-                ['woodcutting', 'mining', 'smithing'].forEach(skill => {
-                    const lvl = Engine.getLevelFromXp(state.skills[skill].xp);
-                    const el = document.getElementById(`nav-lvl-${skill}`);
-                    if (el) el.textContent = `${lvl} / 99`;
-                });
-            },
-
-            renderCurrentTab() {
-                const container = document.getElementById('main-content');
-                const tab = Engine.currentTab;
-
-                if (tab === 'woodcutting') container.innerHTML = this.renderSkillView('woodcutting', '🪓 Dřevorubectví', 'Kácej stromy, získávej dřevo a zvyšuj své mistrovství.');
-                else if (tab === 'mining') container.innerHTML = this.renderSkillView('mining', '⛏️ Těžba', 'Těž vzácné rudy z hlubin země pro kovářství.');
-                else if (tab === 'smithing') container.innerHTML = this.renderSmithingView();
-                else if (tab === 'bank') container.innerHTML = this.renderBankView();
-                else if (tab === 'shop') container.innerHTML = this.renderShopView();
-                else if (tab === 'combat') container.innerHTML = this.renderCombatView();
-                else if (tab === 'equipment') container.innerHTML = this.renderEquipmentView();
-                else if (tab === 'stats') container.innerHTML = this.renderStatsView();
-            },
-
-            // Šablona pro sběrné skilly (Dřevorubectví, Těžba)
-            renderSkillView(skill, title, subtitle) {
-                const xp = state.skills[skill].xp;
-                const lvl = Engine.getLevelFromXp(xp);
-                const xpInfo = Engine.getXpForNextLevel(xp);
-
-                const cards = GAME_DATA[skill].map(action => {
-                    const unlocked = lvl >= action.lvl;
-                    const isActive = state.activeAction && state.activeAction.id === action.id;
-                    const mXp = state.mastery[action.id] || 0;
-                    const mLvl = Engine.getLevelFromXp(mXp);
-                    const reqTime = (Engine.getActionTime(skill, action) / 1000).toFixed(1);
-                    const item = GAME_DATA.items[action.item];
-                    const owned = state.bank[action.item] || 0;
-
-                    return `
-                        <div class="bg-slate-900 border ${isActive ? 'border-sky-500 ring-1 ring-sky-500/30' : 'border-slate-800'} rounded-2xl p-4 flex flex-col justify-between transition hover:border-slate-700 ${!unlocked ? 'opacity-60' : ''}">
-                            <div>
-                                <div class="flex items-start justify-between mb-3">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${action.icon}</div>
-                                        <div>
-                                            <div class="font-bold text-slate-100">${action.name}</div>
-                                            <div class="text-xs text-slate-400">V bance: <span class="text-slate-200 font-semibold">${owned}</span> ks</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-xs px-2 py-1 rounded-lg ${unlocked ? 'bg-slate-800 text-emerald-400' : 'bg-rose-900/40 text-rose-400'} font-semibold">
-                                        Lvl ${action.lvl}
-                                    </span>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-950/60 p-2.5 rounded-xl mb-3">
-                                    <div><span class="text-slate-500">Zisk:</span> <span class="text-sky-400 font-semibold">+${action.xp} XP</span></div>
-                                    <div><span class="text-slate-500">Čas:</span> <span class="text-slate-200 font-semibold">${reqTime}s</span></div>
-                                    <div class="col-span-2 flex justify-between items-center pt-1 border-t border-slate-800/80">
-                                        <span class="text-amber-400 font-medium">Mastery Lvl ${mLvl}</span>
-                                        <span class="text-slate-400">2x šance: ${(Engine.getDoubleChance(action.id) * 100).toFixed(1)}%</span>
-                                    </div>
-                                </div>
-
-                                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden mb-3">
-                                    <div id="bar-${action.id}" class="bg-sky-500 h-2 rounded-full progress-bar-fill" style="width: ${isActive ? Math.min(100, (state.activeAction.progress / Engine.getActionTime(skill, action)) * 100) : 0}%"></div>
-                                </div>
-                            </div>
-
-                            <button onclick="Engine.startAction('${skill}', '${action.id}')" ${!unlocked ? 'disabled' : ''} class="w-full py-2.5 rounded-xl font-semibold text-sm transition ${!unlocked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : isActive ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-sky-600 hover:bg-sky-500 text-white'}">
-                                ${!unlocked ? `Vyžaduje Lvl ${action.lvl}` : isActive ? 'Zastavit' : 'Těžit / Kácet'}
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="max-w-5xl mx-auto space-y-6">
-                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                                <div>
-                                    <h1 class="text-2xl font-bold text-slate-100">${title}</h1>
-                                    <p class="text-sm text-slate-400">${subtitle}</p>
-                                </div>
-                                <div class="text-right">
-                                    <div class="text-2xl font-extrabold text-sky-400">Úroveň ${lvl} <span class="text-sm text-slate-500 font-normal">/ 99</span></div>
-                                    <div class="text-xs text-slate-400">${xpInfo.current.toLocaleString('cs-CZ')} / ${xpInfo.max.toLocaleString('cs-CZ')} XP do další úrovně</div>
-                                </div>
-                            </div>
-                            <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                                <div class="bg-gradient-to-r from-sky-500 to-emerald-400 h-2.5 rounded-full" style="width: ${xpInfo.pct}%"></div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                            ${cards}
-                        </div>
-                    </div>
-                `;
-            },
-
-            // Šablona pro Kovářství
-            renderSmithingView() {
-                const xp = state.skills.smithing.xp;
-                const lvl = Engine.getLevelFromXp(xp);
-                const xpInfo = Engine.getXpForNextLevel(xp);
-
-                const cards = GAME_DATA.smithing.map(action => {
-                    const unlocked = lvl >= action.lvl;
-                    const isActive = state.activeAction && state.activeAction.id === action.id;
-                    const hasMats = Engine.hasInputs(action.inputs);
-                    const reqTime = (Engine.getActionTime('smithing', action) / 1000).toFixed(1);
-
-                    const reqHtml = Object.entries(action.inputs).map(([inId, qty]) => {
-                        const have = state.bank[inId] || 0;
-                        const item = GAME_DATA.items[inId];
-                        return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950/80 text-xs ${have >= qty ? 'text-emerald-400' : 'text-rose-400'}">${item.icon} ${have}/${qty} ${item.name}</span>`;
-                    }).join(' ');
-
-                    return `
-                        <div class="bg-slate-900 border ${isActive ? 'border-amber-500' : 'border-slate-800'} rounded-2xl p-4 flex flex-col justify-between ${!unlocked ? 'opacity-60' : ''}">
-                            <div>
-                                <div class="flex items-start justify-between mb-3">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${action.icon}</div>
-                                        <div>
-                                            <div class="font-bold text-slate-100">${action.name}</div>
-                                            <div class="text-xs text-slate-400">+${action.xp} XP • ${reqTime}s</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-xs px-2 py-1 rounded-lg ${unlocked ? 'bg-slate-800 text-emerald-400' : 'bg-rose-900/40 text-rose-400'} font-semibold">Lvl ${action.lvl}</span>
-                                </div>
-                                <div class="flex flex-wrap gap-1.5 mb-3">${reqHtml}</div>
-                                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden mb-3">
-                                    <div id="bar-${action.id}" class="bg-amber-500 h-2 rounded-full progress-bar-fill" style="width: ${isActive ? Math.min(100, (state.activeAction.progress / Engine.getActionTime('smithing', action)) * 100) : 0}%"></div>
-                                </div>
-                            </div>
-                            <button onclick="Engine.startAction('smithing', '${action.id}')" ${!unlocked ? 'disabled' : ''} class="w-full py-2.5 rounded-xl font-semibold text-sm transition ${!unlocked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : isActive ? 'bg-rose-600 hover:bg-rose-500 text-white' : hasMats ? 'bg-amber-600 hover:bg-amber-500 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}">
-                                ${!unlocked ? `Vyžaduje Lvl ${action.lvl}` : isActive ? 'Zastavit' : hasMats ? 'Kovat / Tavit' : 'Chybí suroviny'}
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="max-w-5xl mx-auto space-y-6">
-                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                                <div>
-                                    <h1 class="text-2xl font-bold text-slate-100">🔨 Kovářství</h1>
-                                    <p class="text-sm text-slate-400">Tav rudy na ingoty a kuj zbraně i zbroj pro boj.</p>
-                                </div>
-                                <div class="text-right">
-                                    <div class="text-2xl font-extrabold text-amber-400">Úroveň ${lvl} <span class="text-sm text-slate-500 font-normal">/ 99</span></div>
-                                    <div class="text-xs text-slate-400">${xpInfo.current.toLocaleString('cs-CZ')} / ${xpInfo.max.toLocaleString('cs-CZ')} XP</div>
-                                </div>
-                            </div>
-                            <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                                <div class="bg-gradient-to-r from-amber-500 to-orange-400 h-2.5 rounded-full" style="width: ${xpInfo.pct}%"></div>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>
-                    </div>
-                `;
-            },
-
-            // Banka
-            renderBankView() {
-                const items = Object.entries(state.bank).filter(([, qty]) => qty > 0);
-                const grid = items.length === 0
-                    ? `<div class="col-span-full text-center py-12 text-slate-500 bg-slate-900 rounded-2xl border border-slate-800">Tvá banka je prázdná. Začni těžit nebo kácet dřevo!</div>`
-                    : items.map(([itemId, qty]) => {
-                        const item = GAME_DATA.items[itemId];
-                        return `
-                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between hover:border-slate-700 transition">
-                                <div class="flex items-start gap-3 mb-3">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl shrink-0">${item.icon}</div>
-                                    <div class="min-w-0">
-                                        <div class="font-bold text-slate-100 truncate">${item.name}</div>
-                                        <div class="text-xs text-slate-400">Počet: <span class="text-slate-200 font-bold">${qty}</span> • Cena: <span class="text-amber-400">${item.value} 🪙</span></div>
-                                        <div class="text-[11px] text-slate-500 mt-1">${item.desc}</div>
-                                    </div>
-                                </div>
-                                <div class="flex gap-2">
-                                    ${item.type === 'equip' ? `<button onclick="Engine.equipItem('${itemId}')" class="flex-1 py-1.5 bg-sky-600 hover:bg-sky-500 text-xs font-semibold rounded-lg transition">Nasadit</button>` : ''}
-                                    ${item.type === 'food' ? `<button onclick="Engine.eatFood()" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold rounded-lg transition">Sníst</button>` : ''}
-                                    <button onclick="Engine.sellItem('${itemId}', 1)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold rounded-lg transition">Prodat 1</button>
-                                    <button onclick="Engine.sellItem('${itemId}', 'all')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold rounded-lg transition">Vše</button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-
-                return `
-                    <div class="max-w-5xl mx-auto space-y-5">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h1 class="text-2xl font-bold text-slate-100">🎒 Banka & Inventář</h1>
-                                <p class="text-sm text-slate-400">Obsazené sloty: <span class="text-slate-200 font-semibold">${Engine.getBankCount()} / ${state.bankSlots}</span></p>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${grid}</div>
-                    </div>
-                `;
-            },
-
-            // Obchod
-            renderShopView() {
-                const upgradesHtml = GAME_DATA.shopUpgrades.map(upg => {
-                    const lvl = state.upgrades[upg.id] || 0;
-                    const maxed = upg.maxLvl && lvl >= upg.maxLvl;
-                    const cost = Math.floor(upg.baseCost * Math.pow(upg.costMult, lvl));
-                    return `
-                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-                            <div class="flex items-start gap-3 mb-4">
-                                <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${upg.icon}</div>
-                                <div>
-                                    <div class="font-bold text-slate-100">${upg.name}</div>
-                                    <div class="text-xs text-slate-400 mt-0.5">${upg.desc}</div>
-                                    <div class="text-xs text-sky-400 mt-1 font-semibold">Úroveň: ${lvl}${upg.maxLvl ? ` / ${upg.maxLvl}` : ''}</div>
-                                </div>
-                            </div>
-                            <button onclick="Engine.buyUpgrade('${upg.id}')" ${maxed ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-sm font-semibold transition ${maxed ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-500 text-white'}">
-                                ${maxed ? 'Maximální úroveň' : `Koupit za ${cost.toLocaleString('cs-CZ')} 🪙`}
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="max-w-5xl mx-auto space-y-6">
-                        <div>
-                            <h1 class="text-2xl font-bold text-slate-100">🏪 Obchod</h1>
-                            <p class="text-sm text-slate-400">Vylepši své nástroje, rozšiř banku nebo nakup zásoby jídla.</p>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            ${upgradesHtml}
-                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-                                <div class="flex items-start gap-3 mb-4">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">🍞</div>
-                                    <div>
-                                        <div class="font-bold text-slate-100">Čerstvý chléb</div>
-                                        <div class="text-xs text-slate-400 mt-0.5">Obnoví 30 HP v boji nebo automaticky.</div>
-                                        <div class="text-xs text-emerald-400 mt-1 font-semibold">15 🪙 / ks</div>
-                                    </div>
-                                </div>
-                                <div class="flex gap-2">
-                                    <button onclick="Engine.buyFood(1)" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-sm font-semibold transition">Koupit 1x</button>
-                                    <button onclick="Engine.buyFood(10)" class="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-600 rounded-xl text-sm font-semibold transition">Koupit 10x</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            },
-
-            // Soubojové zóny
-            renderCombatView() {
-                const pStats = Engine.getPlayerStats();
-                const activeM = GAME_DATA.monsters.find(m => m.id === state.combat.activeMonsterId);
-
-                const arenaHtml = activeM ? `
-                    <div class="bg-slate-900 border border-rose-500/40 rounded-2xl p-5 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                        <!-- Hráč -->
-                        <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="font-bold text-emerald-400">🛡️ Hrdina</span>
-                                <span id="combat-player-hp-text" class="text-xs font-semibold">${Math.max(0, state.combat.hp)} / ${pStats.maxHp} HP</span>
-                            </div>
-                            <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden mb-3">
-                                <div id="combat-player-hp-bar" class="bg-emerald-500 h-3 progress-bar-fill" style="width: ${(state.combat.hp / pStats.maxHp) * 100}%"></div>
-                            </div>
-                            <div class="text-xs text-slate-400 mb-1">Další útok</div>
-                            <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                                <div id="combat-player-atk-bar" class="bg-sky-400 h-1.5 progress-bar-fill" style="width: 0%"></div>
-                            </div>
-                            <div class="mt-3 flex justify-between items-center text-xs">
-                                <span class="text-slate-400">Chléb: <b class="text-slate-200">${state.bank.bread || 0}</b></span>
-                                <button onclick="Engine.eatFood()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-semibold text-white">Sníst chléb</button>
-                            </div>
-                        </div>
-                        <!-- Nepřítel -->
-                        <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="font-bold text-rose-400">${activeM.icon} ${activeM.name} (Lvl ${activeM.lvl})</span>
-                                <span id="combat-monster-hp-text" class="text-xs font-semibold">${Math.max(0, state.combat.monsterHp)} / ${activeM.maxHp} HP</span>
-                            </div>
-                            <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden mb-3">
-                                <div id="combat-monster-hp-bar" class="bg-rose-500 h-3 progress-bar-fill" style="width: ${(state.combat.monsterHp / activeM.maxHp) * 100}%"></div>
-                            </div>
-                            <div class="text-xs text-slate-400 mb-1">Útok nepřítele</div>
-                            <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                                <div id="combat-monster-atk-bar" class="bg-amber-500 h-1.5 progress-bar-fill" style="width: 0%"></div>
-                            </div>
-                            <div class="mt-3 text-right">
-                                <button onclick="Engine.stopAction()" class="px-3 py-1 bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/40 text-rose-300 rounded-lg text-xs font-semibold">Utéct z boje</button>
-                            </div>
-                        </div>
-                    </div>
-                ` : '';
-
-                const monsterCards = GAME_DATA.monsters.map(m => `
-                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between hover:border-slate-700 transition">
-                        <div class="flex items-center gap-3 mb-3">
-                            <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-3xl">${m.icon}</div>
-                            <div>
-                                <div class="font-bold text-slate-100">${m.name}</div>
-                                <div class="text-xs text-slate-400">Lvl ${m.lvl} • ${m.maxHp} HP • ${m.xp} XP</div>
-                            </div>
-                        </div>
-                        <button onclick="Engine.startCombat('${m.id}')" class="w-full py-2.5 bg-rose-600 hover:bg-rose-500 rounded-xl text-sm font-semibold transition">
-                            Zaútočit
-                        </button>
-                    </div>
-                `).join('');
-
-                return `
-                    <div class="max-w-5xl mx-auto space-y-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div>
-                                <h1 class="text-2xl font-bold text-slate-100">⚔️ Soubojové zóny</h1>
-                                <p class="text-sm text-slate-400">Porážej nepřátele, získávej zlato, bojové XP a vzácnou kořist.</p>
-                            </div>
-                            <div class="flex gap-3 text-xs bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl">
-                                <span>Útok: <b class="text-sky-400">${pStats.attack}</b></span>
-                                <span>Obrana: <b class="text-emerald-400">${pStats.defense}</b></span>
-                                <span>Max HP: <b class="text-rose-400">${pStats.maxHp}</b></span>
-                            </div>
-                        </div>
-                        ${arenaHtml}
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">${monsterCards}</div>
-                    </div>
-                `;
-            },
-
-            // Výbava
-            renderEquipmentView() {
-                const pStats = Engine.getPlayerStats();
-                const slots = [
-                    { key: 'weapon', label: 'Zbraň', icon: '🗡️' },
-                    { key: 'shield', label: 'Štít', icon: '🛡️' },
-                    { key: 'armor', label: 'Zbroj', icon: '🦺' },
-                ];
-
-                const slotCards = slots.map(s => {
-                    const itemId = state.equipment[s.key];
-                    const item = itemId ? GAME_DATA.items[itemId] : null;
-                    return `
-                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${item ? item.icon : s.icon}</div>
-                                <div>
-                                    <div class="text-xs text-slate-400">${s.label}</div>
-                                    <div class="font-bold text-slate-100">${item ? item.name : 'Prázdné'}</div>
-                                </div>
-                            </div>
-                            ${item ? `<button onclick="Engine.unequipItem('${s.key}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg font-semibold">Sundat</button>` : ''}
-                        </div>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="max-w-3xl mx-auto space-y-6">
-                        <h1 class="text-2xl font-bold text-slate-100">🛡️ Výbava postavy</h1>
-                        <div class="space-y-3">${slotCards}</div>
-                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 grid grid-cols-3 gap-4 text-center">
-                            <div><div class="text-xs text-slate-400">Útok</div><div class="text-2xl font-bold text-sky-400">${pStats.attack}</div></div>
-                            <div><div class="text-xs text-slate-400">Obrana</div><div class="text-2xl font-bold text-emerald-400">${pStats.defense}</div></div>
-                            <div><div class="text-xs text-slate-400">Max HP</div><div class="text-2xl font-bold text-rose-400">${pStats.maxHp}</div></div>
-                        </div>
-                    </div>
-                `;
-            },
-
-            // Statistiky
-            renderStatsView() {
-                return `
-                    <div class="max-w-3xl mx-auto space-y-6">
-                        <h1 class="text-2xl font-bold text-slate-100">📊 Statistiky</h1>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                                <div class="text-xs text-slate-400">Celkem získáno zlata</div>
-                                <div class="text-2xl font-bold text-amber-400 mt-1">${state.stats.goldEarned.toLocaleString('cs-CZ')} 🪙</div>
-                            </div>
-                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                                <div class="text-xs text-slate-400">Nasbíráno surovin</div>
-                                <div class="text-2xl font-bold text-sky-400 mt-1">${state.stats.itemsGathered.toLocaleString('cs-CZ')} ks</div>
-                            </div>
-                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                                <div class="text-xs text-slate-400">Vyrobeno předmětů</div>
-                                <div class="text-2xl font-bold text-emerald-400 mt-1">${state.stats.itemsCrafted.toLocaleString('cs-CZ')} ks</div>
-                            </div>
-                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                                <div class="text-xs text-slate-400">Poraženo nepřátel</div>
-                                <div class="text-2xl font-bold text-rose-400 mt-1">${state.stats.monstersDefeated.toLocaleString('cs-CZ')}</div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            },
-
-            // Modaly a Toast notifikace
-            showModal(html) {
-                document.getElementById('modal-content').innerHTML = html;
-                document.getElementById('modal-overlay').classList.remove('hidden');
-            },
-            closeModal() {
-                document.getElementById('modal-overlay').classList.add('hidden');
-            },
-            openResetModal() {
-                this.showModal(`
-                    <div class="text-center">
-                        <div class="text-4xl mb-2">⚠️</div>
-                        <h3 class="text-lg font-bold text-slate-100 mb-2">Resetovat veškerý postup?</h3>
-                        <p class="text-sm text-slate-400 mb-5">Tato akce smaže všechny tvé předměty, úrovně a zlato. Nelze ji vrátit.</p>
-                        <div class="flex gap-3">
-                            <button onclick="UI.closeModal()" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm font-semibold">Zrušit</button>
-                            <button onclick="Engine.resetGame()" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 rounded-xl text-sm font-semibold text-white">Smazat vše</button>
-                        </div>
-                    </div>
-                `);
-            },
-            toast(msg, type = 'info') {
-                const container = document.getElementById('toast-container');
-                const el = document.createElement('div');
-                const colors = {
-                    info: 'bg-slate-800 border-sky-500 text-sky-100',
-                    success: 'bg-slate-800 border-emerald-500 text-emerald-100',
-                    error: 'bg-slate-800 border-rose-500 text-rose-100',
-                };
-                el.className = `toast-item border-l-4 px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium pointer-events-auto ${colors[type] || colors.info}`;
-                el.textContent = msg;
-                container.appendChild(el);
-                setTimeout(() => {
-                    el.style.opacity = '0';
-                    setTimeout(() => el.remove(), 300);
-                }, 2600);
+          // Automatické léčení jídlem pod 55 % HP
+          if (dState.playerHp < stats.maxHp * 0.55) {
+            const foodId = state.equippedFood;
+            if (foodId && (state.bank[foodId] || 0) > 0 && ITEMS[foodId]?.heal) {
+              state.bank[foodId] -= 1;
+              dState.playerHp = Math.min(stats.maxHp, dState.playerHp + ITEMS[foodId].heal);
             }
-        };
+          }
+        }
 
-        // Start hry po načtení okna
-        window.onload = () => Engine.init();
-    </script>
+        if (dState.playerHp <= 0) {
+          addLog(`💀 Padl jsi v dungeonu ${d.name}.`);
+          state.combat.inDungeon = null;
+        } else if (dState.enemyHp <= 0) {
+          if (!dState.isBoss) {
+            const w = d.waves[dState.waveIdx];
+            state.gold += w.gold;
+            state.combat.kills += 1;
+            addXp("combat", 35);
+            dState.waveIdx += 1;
+            if (dState.waveIdx < d.waves.length) {
+              const nextW = d.waves[dState.waveIdx];
+              dState.enemyName = nextW.name;
+              dState.enemyHp = nextW.hp;
+              dState.enemyMaxHp = nextW.hp;
+            } else {
+              dState.isBoss = true;
+              dState.enemyName = d.boss.name;
+              dState.enemyHp = d.boss.hp;
+              dState.enemyMaxHp = d.boss.hp;
+              addLog(`👑 Objevil se boss: ${d.boss.name}!`);
+            }
+          } else {
+            state.gold += d.boss.gold;
+            state.combat.bosses += 1;
+            state.bank[d.chest] = (state.bank[d.chest] || 0) + 1;
+            addXp("combat", 140);
+            addLog(`🏆 Dočištěn ${d.name}! Získal jsi ${ITEMS[d.chest].name} + ${d.boss.gold} zlata.`);
+            state.combat.inDungeon = null;
+          }
+        }
+      }
+    }
+
+    const TAB_LIST = [
+      ["gathering", "⛏️ Těžba & Dřevo"],
+      ["fishing_cooking", "🎣 Rybolov & Vaření"],
+      ["smithing", "🔨 Kovářství & Výzbroj"],
+      ["dungeons", "🏰 Dungeony & Bossové"],
+      ["bank", "🎒 Banka & Výbava"],
+      ["save", "💾 Save / Export"]
+    ];
+
+    function renderTopStats() {
+      const stats = getCombatStats();
+      document.getElementById("topStats").innerHTML = `
+        <span class="pill">🪙 ${state.gold} zlata</span>
+        <span class="pill">⚔️ ATK ${stats.atk}</span>
+        <span class="pill">🛡️ DEF ${stats.def}</span>
+        <span class="pill">❤️ HP ${stats.maxHp}</span>
+        <span class="pill">👑 Bossové: ${state.combat.bosses}</span>
+      `;
+    }
+
+    function renderTabs() {
+      document.getElementById("tabs").innerHTML = TAB_LIST.map(([id, label]) =>
+        `<button class="${state.activeTab === id ? "active" : ""}" onclick="state.activeTab='${id}';render();">${label}</button>`
+      ).join("");
+    }
+
+    function skillCard(title, key, buttonsHtml) {
+      const s = state.skills[key];
+      const need = xpForLevel(s.lvl);
+      const pct = Math.min(100, (s.xp / need) * 100).toFixed(1);
+      return `
+        <div class="card">
+          <h3>${title} <span class="badge">Lvl ${s.lvl}</span></h3>
+          <div class="muted">XP: ${Math.floor(s.xp)} / ${need}</div>
+          <div class="progress"><div style="width:${pct}%"></div></div>
+          <div class="row">${buttonsHtml}</div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderTopStats();
+      renderTabs();
+      const app = document.getElementById("app");
+      const job = state.activeJob;
+
+      const jobBanner = job
+        ? `<div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <div><strong>Aktivní činnost:</strong> ${job.kind} (${job.id})</div>
+              <button class="secondary" onclick="stopJob()">Zastavit</button>
+            </div>
+            <div class="progress"><div style="width:${Math.min(100, job.progress * 100).toFixed(1)}%"></div></div>
+          </div>`
+        : "";
+
+      let body = "";
+      if (state.activeTab === "gathering") {
+        body = `<div class="grid">
+          ${skillCard("Dřevorubectví", "woodcutting", `<button class="action" onclick="startJob('woodcutting','wood')">Těžit dubové dřevo</button>`)}
+          ${skillCard("Těžba rud", "mining", `<button class="action" onclick="startJob('mining','ore')">Těžit rudu</button>`)}
+        </div>`;
+      } else if (state.activeTab === "fishing_cooking") {
+        const fishCards = FISHING_SPOTS.map(s => {
+          const ok = state.skills.fishing.lvl >= s.req;
+          const m = getMasteryBonus(s.id);
+          return `<div class="card">
+            <h4>${s.name} <span class="badge">Lvl ${s.req}</span></h4>
+            <div class="muted">Úlovek: ${ITEMS[s.fish].name} (${s.time}s) · Mastery ${m.lvl}</div>
+            <button class="action" ${ok ? "" : "disabled"} onclick="startJob('fishing','${s.id}')">Lovit</button>
+          </div>`;
+        }).join("");
+        const cookCards = COOKING_RECIPES.map(r => {
+          const ok = state.skills.cooking.lvl >= r.req && (state.bank[r.raw] || 0) > 0;
+          return `<div class="card">
+            <h4>${ITEMS[r.out].name} <span class="badge">Lvl ${r.req}</span></h4>
+            <div class="muted">Surovina: ${ITEMS[r.raw].name} (${state.bank[r.raw] || 0} ks) · Léčí +${ITEMS[r.out].heal} HP</div>
+            <button class="action" ${ok ? "" : "disabled"} onclick="startJob('cooking','${r.id}')">Uvařit</button>
+          </div>`;
+        }).join("");
+        body = `<h3>Rybaření (Lvl ${state.skills.fishing.lvl})</h3><div class="grid">${fishCards}</div>
+                <h3>Vaření (Lvl ${state.skills.cooking.lvl})</h3><div class="grid">${cookCards}</div>`;
+      } else if (state.activeTab === "smithing") {
+        const smeltCards = SMITH_RECIPES.map(r => {
+          const ok = state.skills.smithing.lvl >= r.req && (state.bank[r.ore] || 0) > 0;
+          return `<div class="card">
+            <h4>${ITEMS[r.bar].name} <span class="badge">Lvl ${r.req}</span></h4>
+            <div class="muted">Ruda: ${ITEMS[r.ore].name} (${state.bank[r.ore] || 0} ks)</div>
+            <button class="action" ${ok ? "" : "disabled"} onclick="startJob('smelt','${r.id}')">Tavít</button>
+          </div>`;
+        }).join("");
+        const gearCards = GEAR_RECIPES.map(r => {
+          const ok = state.skills.smithing.lvl >= r.req
+            && (state.bank[r.bar] || 0) >= r.barsCost
+            && (state.bank.wood || 0) >= r.woodCost;
+          const it = ITEMS[r.out];
+          return `<div class="card">
+            <h4>${it.name} <span class="badge">Lvl ${r.req}</span></h4>
+            <div class="muted">Cena: ${r.barsCost}× ${ITEMS[r.bar].name}${r.woodCost ? ` + ${r.woodCost}× Dřevo` : ""}</div>
+            <div class="muted">Staty: +${it.atk} ATK · +${it.def} DEF · +${it.hp} HP</div>
+            <button class="action" ${ok ? "" : "disabled"} onclick="startJob('craft_gear','${r.id}')">Ukovat</button>
+          </div>`;
+        }).join("");
+        body = `<h3>Tavení ingotů (Lvl ${state.skills.smithing.lvl})</h3><div class="grid">${smeltCards}</div>
+                <h3>Výroba výzbroje</h3><div class="grid">${gearCards}</div>`;
+      } else if (state.activeTab === "dungeons") {
+        const dState = state.combat.inDungeon;
+        const activeFight = dState ? `
+          <div class="card">
+            <h3>Boj: ${dState.enemyName} ${dState.isBoss ? '<span class="badge">BOSS</span>' : ""}</h3>
+            <div class="muted">Nepřítel HP: ${Math.max(0, Math.ceil(dState.enemyHp))} / ${dState.enemyMaxHp}</div>
+            <div class="progress"><div style="width:${Math.max(0, (dState.enemyHp / dState.enemyMaxHp) * 100)}%"></div></div>
+            <div class="muted">Tvé HP: ${Math.max(0, Math.ceil(dState.playerHp))} / ${getCombatStats().maxHp}</div>
+            <button class="danger" onclick="state.combat.inDungeon=null;render();">Uprchnout</button>
+          </div>` : "";
+        const dCards = DUNGEONS.map(d => `
+          <div class="card">
+            <h4>${d.name}</h4>
+            <div class="muted">Vlny: ${d.waves.length} · Boss: ${d.boss.name}</div>
+            <div class="muted">Odměna: ${ITEMS[d.chest].name} + ${d.boss.gold} zlata</div>
+            <button class="action" onclick="startDungeon('${d.id}')">Vstoupit do dungeonu</button>
+          </div>
+        `).join("");
+        body = `${activeFight}<div class="grid">${dCards}</div>`;
+      } else if (state.activeTab === "bank") {
+        const eqHtml = SLOTS.map(slot => {
+          const cur = state.equip[slot];
+          return `<div class="card">
+            <div class="muted">${SLOT_LABELS[slot]}</div>
+            <strong>${cur ? ITEMS[cur].name : "Prázdné"}</strong>
+            ${cur ? `<button class="secondary" onclick="state.equip['${slot}']=null;render();">Sundat</button>` : ""}
+          </div>`;
+        }).join("");
+        const bankRows = Object.entries(state.bank).filter(([, c]) => c > 0).map(([id, count]) => {
+          const item = ITEMS[id] || { name: id, type: "mat" };
+          let btn = "";
+          if (item.type === "equip") {
+            btn = `<button class="secondary" onclick="state.equip['${item.slot}']='${id}';render();">Obléct</button>`;
+          } else if (item.type === "food") {
+            btn = `<button class="secondary" onclick="state.equippedFood='${id}';render();">Auto-heal</button>`;
+          } else if (item.type === "chest") {
+            btn = `<button class="action" onclick="openChest('${id}')">Otevřít</button>`;
+          }
+          return `<div class="card"><strong>${item.name}</strong><div class="muted">Počet: ${count}</div>${btn}</div>`;
+        }).join("");
+        body = `<h3>Nasazená výbava (Auto-heal: ${ITEMS[state.equippedFood]?.name || "nic"})</h3>
+                <div class="equip-grid">${eqHtml}</div>
+                <h3>Banka</h3>
+                <div class="grid">${bankRows || '<div class="muted">Banka je prázdná.</div>'}</div>`;
+      } else if (state.activeTab === "save") {
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+        body = `<div class="card">
+          <h3>Export / Import save (přenos mezi zařízeními)</h3>
+          <textarea id="saveBox">${encoded}</textarea>
+          <div class="row">
+            <button class="action" onclick="navigator.clipboard?.writeText(document.getElementById('saveBox').value)">Kopírovat kód</button>
+            <button class="secondary" onclick="importSave()">Načíst kód ze schránky/pole</button>
+            <button class="danger" onclick="if(confirm('Smazat save?')){localStorage.removeItem(SAVE_KEY);state=defaultState();render();}">Reset hry</button>
+          </div>
+        </div>`;
+      }
+
+      app.innerHTML = `
+        ${jobBanner}
+        ${body}
+        <div class="card">
+          <h4>Deník událostí</h4>
+          <div class="log">${state.logs.map(l => `<div>${l}</div>`).join("")}</div>
+        </div>
+      `;
+    }
+
+    function importSave() {
+      try {
+        const raw = document.getElementById("saveBox").value.trim();
+        const json = decodeURIComponent(escape(atob(raw)));
+        const parsed = JSON.parse(json);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+        state = loadState();
+        addLog("📥 Save úspěšně importován.");
+        render();
+      } catch {
+        alert("Neplatný save kód.");
+      }
+    }
+
+    // Offline postup při startu
+    const now = Date.now();
+    const offlineSec = Math.min(43200, Math.max(0, (now - (state.lastTick || now)) / 1000));
+    if (offlineSec > 5) {
+      const steps = Math.floor(offlineSec);
+      const stepChunk = 5;
+      for (let i = 0; i < steps; i += stepChunk) {
+        tick(Math.min(stepChunk, steps - i));
+      }
+      addLog(`⏳ Offline postup započítán: ${Math.floor(offlineSec)} s.`);
+      saveState();
+    }
+
+    setInterval(() => {
+      tick(0.25);
+      render();
+    }, 250);
+
+    setInterval(saveState, 5000);
+    render();
+  </script>
 </body>
+</html>
 </html>
